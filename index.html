@@ -21,7 +21,6 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 .work{border-collapse:separate;border-spacing:0;overflow:clip}
 .work th,.work td{border-bottom:1px solid #D9D9D9;vertical-align:top}
 .work tbody tr:last-child th,.work tbody tr:last-child td{border-bottom:2px solid #111111}
-.intro{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}@media (max-width:760px){.intro{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -37,13 +36,16 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 </nav>
 </header>
 
-<section class="intro" aria-label="Introduction" style="display: grid; gap: 40px 64px; padding: 64px 0 72px; align-items: end">
-<h1 style="margin: 0; grid-column: 1 / -1; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: clamp(88px, 15vw, 196px); line-height: 0.86; letter-spacing: -2px; text-transform: uppercase">Tunde<br>Rockson<span style="color: #D7191E">.</span></h1>
-<p style="margin: 0; font-size: 26px; line-height: 1.35; max-width: 600px">I've spent the last few years working on nearly every part of how an organization uses its data.</p>
-<div style="display: flex; flex-direction: column; gap: 16px; font-size: 17px; line-height: 1.6; max-width: 540px">
+<section aria-label="Introduction" style="padding: 64px 0 72px; display: flex; flex-direction: column; gap: 48px">
+<h1 style="margin: 0; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: clamp(88px, 15vw, 196px); line-height: 0.86; letter-spacing: -2px; text-transform: uppercase">Tunde<br>Rockson<span style="color: #D7191E">.</span></h1>
+<div style="display: flex; flex-wrap: wrap; gap: 28px 48px; align-items: flex-start">
 <span style="display: block; width: 148px; border-bottom: 4px solid #D7191E"><img src="tunde.jpg" alt="Tunde Rockson" width="148" height="168" style="width: 148px; height: 168px; object-fit: cover; object-position: 50% 20%; filter: grayscale(1) contrast(1.05); display: block"></span>
-<p style="margin: 0">I'm a data analyst/analytics engineer in Tampa. I built and maintain most of a 540-model dbt project on PostgreSQL that pulls from nine source systems, with a semantic layer on top and the dashboards and self-serve tools that teams across the organization work from. Before that I studied computer science and statistics at the University of Maryland.</p>
+<div style="flex: 1 1 340px; max-width: 680px; display: flex; flex-direction: column; gap: 16px; font-size: 18px; line-height: 1.6">
+<p style="margin: 0">I'm a data analyst/analytics engineer in Tampa. I build and look after the pipelines and dbt models that pull an organization's data together, and the Looker and Omni dashboards and self-serve tools that teams across it use every day.</p>
+<p style="margin: 0">Plenty of the job is analysis as well: working through membership, enrollment and event trends, designing surveys, contributing to published research reports, and sitting down with teams to work out what they need to know before anything gets built. Lately I've been setting up a semantic layer so each metric is defined once and is easy for both people and AI tools to use.</p>
+<p style="margin: 0">I studied computer science and statistics at the University of Maryland.</p>
 <p style="margin: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 19px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px"><a href="https://github.com/TundeRockson">GitHub</a><a href="https://www.linkedin.com/in/akintunderockson/">LinkedIn</a></p>
+</div>
 </div>
 </section>
 
