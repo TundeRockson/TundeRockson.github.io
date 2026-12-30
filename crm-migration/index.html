@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merging two CRMs mid-migration, Tunde Rockson</title>
+<meta name="description" content="A case study on merging Dynamics 365 and Salesforce data during a CRM migration so every record shows up once and every row is accounted for.">
+<meta property="og:title" content="Merging two CRMs mid-migration">
+<meta property="og:description" content="A case study on merging Dynamics 365 and Salesforce data during a CRM migration.">
+<meta property="og:image" content="https://tunderockson.github.io/crm-migration-merge/dashboard.png">
+<meta property="og:url" content="https://tunderockson.github.io/crm-migration/">
+<meta property="og:type" content="article">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111'/%3E%3Ctext x='4' y='25' font-family='Arial' font-weight='900' font-size='22' fill='%23fff'%3ET%3C/text%3E%3Crect x='22' y='20' width='5' height='5' fill='%23D7191E'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text-underline-offset:4px}a:hover{color:#D7191E}
+</style>
+</head>
+<body>
+<div style="background: #FFFFFF; color: #111111; font-family: 'Source Serif 4', Georgia, serif; min-height: 100vh">
+<div style="max-width: 1180px; margin: 0 auto; padding: 0 24px">
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 32px; padding: 22px 0; border-bottom: 2px solid #111111; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 17px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase">
+<a href="../" style="text-decoration: none">Tunde Rockson</a>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 26px">
+<a href="../#work" style="text-decoration: none">Work</a>
+<a href="../#football" style="text-decoration: none">Peripheral Football</a>
+<a href="../#contact" style="text-decoration: none">Contact</a>
+</nav>
+</header>
+<article style="max-width: 700px; padding: 56px 0 96px; font-size: 18px; line-height: 1.65">
+<p style="margin: 0 0 14px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 17px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #D7191E">Case study</p>
+<h1 style="margin: 0 0 36px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: clamp(48px, 8vw, 92px); line-height: 0.92; text-transform: uppercase">Merging two CRMs mid-migration</h1>
+<p style="margin: 0 0 18px">This comes from a CRM migration from Microsoft Dynamics 365 to Salesforce, more than a million records across about 40 objects, where I built the data side in dbt. Nothing specific to the organization is in here, only the approach.</p>
+<h2 style="margin: 56px 0 14px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px">The situation</h2>
+<p style="margin: 0 0 18px">The work had two halves. Before cutover, I built one dbt model per Salesforce object that reshaped Dynamics data for the load: organizations, people, memberships, orders and their lines, payments, events, sessions, speakers, registrations, committees, volunteers and more. Each model decided what moved. A first load took everything created before a cutoff, and a second pass picked up whatever was created or changed after it. Every record that moved took its Dynamics ID with it into a field on the Salesforce side.</p>
+<p style="margin: 0 0 18px">After cutover, Salesforce was where people worked, but plenty of history never left Dynamics. Some of it had nowhere to go in Salesforce, and some was out of scope, like billing older than three fiscal years. Dynamics was closed to editing and its data stayed in the warehouse. Reporting needed both, so I built a merged mart for each major object. Analysts and dashboards query one table and don't need to know which system a record came from.</p>
+<h2 style="margin: 56px 0 14px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px">Getting the load right</h2>
+<p style="margin: 0 0 18px">Objects had to land in order, and a child could only go once its parent was there. So the load models for later objects read back from Salesforce: a registration line only went if its invoice was already loaded, a session only if its event was, a volunteer assignment only if the person was. Anything whose parent hadn't landed waited for the next batch instead of arriving orphaned.</p>
+<p style="margin: 0 0 18px">Each object came with its own rules once you looked at the data:</p>
+<ul style="margin: 0 0 18px; padding-left: 22px"><li style="margin-bottom: 10px">People without a valid email address stayed behind, and so did organizations whose key contact was one of those people, so no record pointed at someone who didn't exist on the other side.</li><li style="margin-bottom: 10px">One kind of legacy invoice became two different Salesforce objects depending on whether it had event registrations.</li><li style="margin-bottom: 10px">Refunds had to be tied back to the payment they reversed, and a payment could be recorded twice, once by the card processor and once in a cash reconciliation. The card record won and the reconciliation only filled gaps.</li><li style="margin-bottom: 10px">Registrations didn't store which price tier someone paid, so it was worked out from the amount and the registration date against each tier's window, falling back to the closest price.</li><li style="margin-bottom: 10px">Some legacy dates were simply wrong, like a membership expiring before its own cycle began, and those were corrected on the way through.</li></ul>
+<p style="margin: 0 0 18px">Not every field had an answer by load day. A handful were sent with a default value to be fixed later, or left empty while the business decided what they should hold.</p>
+<h2 style="margin: 56px 0 14px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px">How the merge works</h2>
+<p style="margin: 0 0 18px">Every merged mart has the same shape. One branch reads the Salesforce records, another reads the legacy records, and both are projected into the same columns so they can be stacked. A source column says which system each row came from.</p>
+<p style="margin: 0 0 18px">Salesforce wins wherever a record exists there. The legacy branch drops every record whose ID already appears on a Salesforce record, using an anti-join, and it does that first, before any lookups, so the expensive joins only run on rows that survive. Because the check runs against whatever is in Salesforce at build time, coverage adjusts on its own as later batches land. Where one legacy record could have become two different objects, both are checked.</p>
+<p style="margin: 0 0 18px">IDs were the part I was most careful with. Every relationship gets three columns: the Salesforce ID, the legacy ID, and a combined one that prefers Salesforce. Each mart is keyed on the combined ID, so joins between marts work whether a record lives in one system or both. ID crosswalks translate in both directions. The one that mattered most catches an unmigrated record pointing at something that did migrate. Without the translation, that record would point at a legacy ID the other mart no longer uses, and the join would drop it without an error. Some legacy fields could point at either a person or an organization, so the crosswalk also says which one it is.</p>
+<p style="margin: 0 0 18px">Migrated records keep the Dynamics fields Salesforce never got, looked up through the stored legacy ID. When both systems hold a value, the rule depends on what the field means. A first join date takes the earlier of the two and a most recent join date takes the later. Money comes from the Salesforce order where the invoice migrated and from the legacy invoice where it didn't. Codes and labels are translated into Salesforce's vocabulary so a column reads the same across both halves.</p>
+<p style="margin: 0 0 18px">Grain needed care too. An event registration can carry a ticket and add-ons, so lines are rolled up to one row per attendee: amounts are summed, and attributes that only make sense for a single line are left empty when there's more than one, with the line count kept so the gap is explainable.</p>
+<p style="margin: 0 0 18px">Membership status comes from the merged purchase history, one billing cycle at a time: New, Renewing, Reinstated or Terminated. There are now more than a dozen merged marts, covering organizations, people, memberships, billing, events and registrations, committees, volunteer work, and contact activity like logins and email.</p>
+<h2 style="margin: 56px 0 14px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px">Proving nothing was lost</h2>
+<p style="margin: 0 0 18px">Every migrated record carries its legacy ID, and those fields are locked in Salesforce so nobody can change them. Everything else depends on that.</p>
+<p style="margin: 0 0 18px">Before the load, an audit of the old system flagged duplicate organizations and contacts so they could be cleaned up instead of copied across. During and after cutover, a set of validation dashboards compared the two systems. One listed, object by object, every legacy record that wasn't in Salesforce, so each gap was either a deliberate exclusion or something to fix. Others compared invoices against the orders they turned into, checking totals and balances due.</p>
+<p style="margin: 0 0 18px">The marts carry their own checks as well, written next to the model: where the two systems disagree on a migrated record, which mappings produced unexpected values, and how match rates look by month. Some disagreement is expected, because Salesforce records can be edited after cutover and the legacy copy can't.</p>
+<p style="margin: 0 0 18px">After the old system was switched off, people still needed to see how a record looked before the move, so I also built a searchable archive of the legacy data.</p>
+<h2 style="margin: 56px 0 14px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px">What came after</h2>
+<p style="margin: 0 0 18px">The migration finished but the clean-up didn't. Merging duplicates is ongoing, and an audit dashboard on the Salesforce side tracks duplicates, missing fields and organizations missing a key contact. Older reporting built on the legacy data was rebuilt on the merged marts. Some tracking also moved to new tools around the same time, so logins, page views and email activity are counted differently on either side of the switch, and each mart's documentation says where a trend breaks so nobody mistakes a change in tracking for a change in behavior.</p>
+<h2 style="margin: 56px 0 14px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px">What I'd do differently</h2>
+<p style="margin: 0 0 18px">I'd push for a wider review of the migrated data before sign-off. Objects were approved, but a lot of missing data was only noticed once people started working in Salesforce and ran into the gaps themselves, and by then some of it had to be redone. People didn't take the review step seriously until they saw what bad data looked like in practice. Next time I'd make the review concrete, with the people who know specific records best checking them before anything is approved.</p>
+<p style="margin: 0 0 18px">I'd hold financial data to a stricter standard than everything else, with its own sign-off, because errors there are the hardest to spot and the most expensive to fix.</p>
+<p style="margin: 0 0 18px">I'd get every open field decision closed before load day. Fields sent with a placeholder or a default tend to stay that way, and later nobody can tell a real value from a stand-in.</p>
+<p style="margin: 0 0 18px">I'd check after each load that every field reports depend on was actually written. A couple of fields turned out never to have been populated on migrated records, which only came to light when the merged marts were built.</p>
+<p style="margin: 0 0 18px">And I'd decide once what "migrated" means and build every crosswalk from that one definition. When two models answer that question from slightly different sources, they can disagree about the same record, and that's a hard kind of bug to find.</p>
+<h2 style="margin: 56px 0 14px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px">The rebuild</h2>
+<p style="margin: 0 0 18px">The real code stays where it was written, so I rebuilt the pattern on synthetic data with placeholder names. It has the same merge, the ID rules, the reconciliation and the clean-up list, and it runs on DuckDB.</p>
+<p style="margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 8px 22px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 19px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px"><a href="https://github.com/TundeRockson/crm-migration-merge">Code on GitHub</a><a href="https://tunderockson.github.io/crm-migration-merge/">Audit dashboard</a></p>
+</article>
+</div>
+</div>
+</body>
+</html>
