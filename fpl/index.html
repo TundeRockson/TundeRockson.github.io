@@ -44,11 +44,19 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 <p class="cond" style="margin:0 0 10px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:17px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#D7191E">Project 01, FPL pipeline</p>
 <h1 style="margin:0 0 24px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:clamp(48px,7vw,84px);line-height:.92;text-transform:uppercase">Building a pipeline that can't miss a day<span style="color:#D7191E">.</span></h1>
 <p class="links"><a href="https://github.com/TundeRockson/fpl-pipeline">Code</a><a href="status/">Live status</a><a href="https://github.com/TundeRockson/fpl-pipeline/releases">Open dataset</a><a href="docs/">dbt docs</a></p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:36px 0 8px;border-top:2px solid #111;padding-top:16px">
+<div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">7</div><div style="font-size:15px;color:#555">tasks every morning</div></div>
+<div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">10</div><div style="font-size:15px;color:#555">past seasons alongside</div></div>
+<div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">2</div><div style="font-size:15px;color:#555">warehouses, one answer</div></div>
+<div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">0</div><div style="font-size:15px;color:#555">stored keys</div></div>
+</div>
 <h2>The problem</h2>
 <p>The Fantasy Premier League API will tell you anything about right now. It will tell you a player’s price, how many managers own him and what his injury news says. What it won’t tell you is what any of those were last week. Points from an old gameweek can be fetched forever, but prices, ownership and news are overwritten the moment they change.</p>
 <p>That one fact shaped the whole project. If I want to ask questions like whether price rises chase points or what “expected back 16 Jan” usually turns out to mean, I need my own daily record, modeled the way I want it, and every day I don’t save is a day I can never get back. So the first rule was that the pipeline can’t miss a day, and the second was that when something breaks, it should break in a way that costs me a rerun rather than a day of data.</p>
+<p>It’s built for two kinds of reader. FPL managers and analysts get a daily history the official game doesn’t keep, published every week as an open dataset. And the analysis I write, here and on Peripheral Football, gets a source I can stand behind.</p>
 <h2>What runs each morning</h2>
 <p>Every day at 06:17 UTC, a GitHub Actions job starts an Airflow DAG with seven tasks. It snapshots the API, loads that snapshot and ten past seasons into DuckDB, reads the new injury news, builds the dbt models, saves the next gameweek’s forecast if the deadline hasn’t passed, writes a status file, and finally rebuilds everything in BigQuery.</p>
+<figure style="margin:28px 0;width:min(900px,calc(100vw - 48px))"><img src="pipeline.svg" alt="The daily run: the FPL API, ten past seasons and Claude feed seven Airflow tasks in order, which write to the snapshots branch, the open dataset, the status page and BigQuery" style="width:100%;border:1px solid #D9D9D9"></figure>
 <p>The snapshot goes first because it’s the only step that can’t be redone later. Everything is committed to a separate <code>snapshots</code> branch of the repo, gzipped with a manifest and a checksum per file, so <code>main</code> only ever holds code and the data has a history of its own.</p>
 <p>A few choices I’d make again:</p>
 <ul>
@@ -99,6 +107,13 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 <li><strong>Two warehouses, one answer.</strong> The same dbt project builds in DuckDB and BigQuery, and the run fails if any table has a different row count in one than the other.</li>
 <li><strong>Make silence an alarm.</strong> The last task writes a status file that the public status page reads. A run that breaks, or never starts, writes nothing, so after 30 hours without one the page turns red.</li>
 <li><strong>Keep it cheap by design.</strong> BigQuery stays inside the free tier, loads are free batch jobs, every query is capped at 1 GB, and a $1 budget alert sits on top.</li>
+</ul>
+<h2>Trade-offs I made on purpose</h2>
+<ul>
+<li><strong>Reload, don’t append.</strong> BigQuery gets a full copy of the raw tables every day. Incremental loads would scale better, but the raw layer is a few megabytes, loads are free, and a reload can never drift from the saved snapshots.</li>
+<li><strong>A plain first forecast.</strong> No machine learning yet. A simple, explainable version sets the bar that later versions have to beat in public.</li>
+<li><strong>One run a day.</strong> Prices change overnight, so a morning snapshot catches each day’s price. Ownership and news move during the day too, but one consistent daily reading answers the questions I care about and keeps the record simple.</li>
+<li><strong>Rules first, even with a model available.</strong> The model is better on the odd lines, but rules are free, fast and predictable for the 98% that follow a template.</li>
 </ul>
 <h2>What’s next</h2>
 <p>The forecast gets its first score once gameweek 19 is played, and the scoreboard will live on the status page, losing weeks included. Every Monday the pipeline publishes an open dataset: one Parquet file with every player on every day since 30 December 2026, another with every player gameweek since 2016-17, and a data dictionary written from the dbt docs. Once a few weeks of prices and ownership have built up, the analysis starts, some of it here and some on Peripheral Football.</p>
