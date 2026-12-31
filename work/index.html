@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All work, Tunde Rockson</title>
+<meta name="description" content="Tunde Rockson is a data analyst/analytics engineer in Tampa working in dbt, SQL and PostgreSQL. Portfolio projects with live dashboards, and Peripheral Football.">
+<meta property="og:title" content="Tunde Rockson, data analyst/analytics engineer">
+<meta property="og:description" content="dbt, SQL and semantic layers. dbt projects with live dashboards, and a CRM migration case study.">
+<meta property="og:image" content="https://tunderockson.com/preview.png">
+<meta property="og:url" content="https://tunderockson.com/work/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111'/%3E%3Ctext x='4' y='25' font-family='Arial' font-weight='900' font-size='22' fill='%23fff'%3ET%3C/text%3E%3Crect x='22' y='20' width='5' height='5' fill='%23D7191E'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text-underline-offset:4px}a:hover{color:#D7191E}
+.work{border-collapse:separate;border-spacing:0;overflow:clip}
+.work th,.work td{border-bottom:1px solid #D9D9D9;vertical-align:top}
+.work tbody tr:last-child th,.work tbody tr:last-child td{border-bottom:2px solid #111111}
+.all-work{align-self:flex-start;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:19px;font-weight:600;letter-spacing:.5px;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div style="background: #FFFFFF; color: #111111; font-family: 'Source Serif 4', Georgia, serif; min-height: 100vh">
+<div style="max-width: 1180px; margin: 0 auto; padding: 0 24px">
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 32px; padding: 22px 0; border-bottom: 2px solid #111111; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 17px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase">
+<a href="/" style="text-decoration: none">Tunde Rockson</a>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 26px">
+<a href="/#football" style="text-decoration: none">Peripheral Football</a>
+<a href="/#contact" style="text-decoration: none">Contact</a>
+</nav>
+</header>
+<section id="work" style="padding: 48px 0 80px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; border-top: 2px solid #111111; padding-top: 14px">
+<h2 style="margin: 0; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 44px; text-transform: uppercase">All work</h2>
+<p style="margin: 0; font-size: 16px; color: #555555">A daily pipeline on live football data, three projects on synthetic data with dashboards you can open, and one case study.</p>
+</div>
+<div style="overflow-x: auto">
+<table class="work" style="width: 100%; min-width: 760px; font-size: 16px; line-height: 1.5">
+<thead>
+<tr>
+<th scope="col" style="width: 6%; text-align: left; padding: 10px 12px 10px 0; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 15px; font-weight: 600; text-transform: uppercase; color: #555555">No.</th>
+<th scope="col" style="width: 30%; text-align: left; padding: 10px 12px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 15px; font-weight: 600; text-transform: uppercase; color: #555555">Project</th>
+<th scope="col" style="width: 40%; text-align: left; padding: 10px 12px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 15px; font-weight: 600; text-transform: uppercase; color: #555555">The hard part</th>
+<th scope="col" style="width: 14%; text-align: left; padding: 10px 12px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 15px; font-weight: 600; text-transform: uppercase; color: #555555">Stack</th>
+<th scope="col" style="width: 10%; text-align: right; padding: 10px 0 10px 12px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 15px; font-weight: 600; text-transform: uppercase; color: #555555">Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="padding: 20px 12px 20px 0; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; font-weight: 800; color: #D7191E">01</td>
+<th scope="row" style="padding: 22px 12px; text-align: left; font-size: 20px; font-weight: 600"><a href="/fpl/">FPL pipeline</a></th>
+<td style="padding: 22px 12px">A pipeline that snapshots Fantasy Premier League every morning, because prices, ownership and injury news can't be fetched for a day that's passed. It freezes a points forecast before each deadline and scores it against FPL's own, and reads the injury news with rules first and Claude for what they miss.</td>
+<td style="padding: 22px 12px; color: #555555">Airflow, dbt, BigQuery, Claude</td>
+<td style="padding: 22px 0 22px 12px; text-align: right; font-weight: 600; white-space: nowrap"><a href="https://tunderockson.com/fpl/status/" style="color: #D7191E">Live status</a></td>
+</tr>
+<tr>
+<td style="padding: 20px 12px 20px 0; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; font-weight: 800; color: #D7191E">02</td>
+<th scope="row" style="padding: 22px 12px; text-align: left; font-size: 20px; font-weight: 600"><a href="https://github.com/TundeRockson/membership-lifecycle">Membership lifecycle</a></th>
+<td style="padding: 22px 12px">From prospect to renewal: which organizations are likely to join, which early steps go with a first renewal, and a renewal risk model fitted entirely in SQL that matches scikit-learn, each backtested on years it never saw.</td>
+<td style="padding: 22px 12px; color: #555555">dbt, SQL, DuckDB, Vega-Lite</td>
+<td style="padding: 22px 0 22px 12px; text-align: right; font-weight: 600; white-space: nowrap"><a href="https://tunderockson.com/membership-lifecycle/" style="color: #D7191E">Live dashboard</a></td>
+</tr>
+<tr>
+<td style="padding: 20px 12px 20px 0; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; font-weight: 800; color: #D7191E">03</td>
+<th scope="row" style="padding: 22px 12px; text-align: left; font-size: 20px; font-weight: 600"><a href="https://github.com/TundeRockson/web-analytics-ga4">GA4 marts and a semantic layer</a></th>
+<td style="padding: 22px 12px">Turning Google's raw event export, one nested row per event, into sessions and pages the way GA4 counts them, then defining each metric once in MetricFlow so every chart agrees.</td>
+<td style="padding: 22px 12px; color: #555555">dbt, DuckDB, MetricFlow</td>
+<td style="padding: 22px 0 22px 12px; text-align: right; font-weight: 600; white-space: nowrap"><a href="https://tunderockson.com/web-analytics-ga4/" style="color: #D7191E">Live dashboard</a></td>
+</tr>
+<tr>
+<td style="padding: 20px 12px 20px 0; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; font-weight: 800; color: #D7191E">04</td>
+<th scope="row" style="padding: 22px 12px; text-align: left; font-size: 20px; font-weight: 600"><a href="/crm-migration/">Merging two CRMs mid-migration</a></th>
+<td style="padding: 22px 12px">A case study from a legacy CRM to Salesforce migration: loading 40 objects in the right order, then merging both systems into one set of marts where Salesforce wins, nothing unmigrated is lost, and every id still joins.</td>
+<td style="padding: 22px 12px; color: #555555">dbt, SQL, Salesforce</td>
+<td style="padding: 22px 0 22px 12px; text-align: right; font-weight: 600; white-space: nowrap"><a href="/crm-migration/" style="color: #D7191E">Case study</a></td>
+</tr>
+<tr>
+<td style="padding: 20px 12px 20px 0; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; font-weight: 800; color: #D7191E">05</td>
+<th scope="row" style="padding: 22px 12px; text-align: left; font-size: 20px; font-weight: 600"><a href="https://github.com/TundeRockson/registration-pacing">Registration pacing</a></th>
+<td style="padding: 22px 12px">Showing whether a conference is on pace months out, when registrations always arrive in a late rush, with a projected final that is backtested on past editions.</td>
+<td style="padding: 22px 12px; color: #555555">dbt, DuckDB, Vega-Lite</td>
+<td style="padding: 22px 0 22px 12px; text-align: right; font-weight: 600; white-space: nowrap"><a href="https://tunderockson.com/registration-pacing/" style="color: #D7191E">Live dashboard</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</div>
+</body>
+</html>
