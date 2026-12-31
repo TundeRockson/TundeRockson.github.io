@@ -54,6 +54,90 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 <p>The Fantasy Premier League API will tell you anything about right now. It will tell you a player’s price, how many managers own him and what his injury news says. What it won’t tell you is what any of those were last week. Points from an old gameweek can be fetched forever, but prices, ownership and news are overwritten the moment they change.</p>
 <p>That one fact shaped the whole project. If I want to ask questions like whether price rises chase points or what “expected back 16 Jan” usually turns out to mean, I need my own daily record, modeled the way I want it, and every day I don’t save is a day I can never get back. So the first rule was that the pipeline can’t miss a day, and the second was that when something breaks, it should break in a way that costs me a rerun rather than a day of data.</p>
 <p>It’s built for two kinds of reader. FPL managers and analysts get a daily history the official game doesn’t keep, published every week as an open dataset. And the analysis I write, here and on Peripheral Football, gets a source I can stand behind.</p>
+<h2>What the data is</h2>
+<p>Fantasy Premier League is the official fantasy game for English football’s top division, played by millions of people. Each manager picks a squad of 15 real players on a fixed budget, and those players score points from what they do in real matches: minutes played, goals, assists, clean sheets and so on. The season is split into 38 gameweeks, each with a deadline after which squads are locked.</p>
+<p>Three things about a player change from day to day, and they’re the part the game never keeps:</p>
+<ul>
+<li><strong>Price.</strong> Each player has a price in millions of pounds, and it rises or falls by £0.1m overnight as managers buy and sell him.</li>
+<li><strong>Ownership.</strong> The share of all managers who have him in their squad.</li>
+<li><strong>Status and news.</strong> A flag for whether he’s available, plus a line of text such as “Thigh injury - Expected back 2 Jan” and a percentage chance of playing.</li>
+</ul>
+<p>The pipeline turns that into two main tables. Here is one real row from each.</p>
+<p>One player on one day, from <code>player_daily</code>:</p>
+<div style="overflow-x:auto"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Date</td>
+<td>2026-12-30</td>
+</tr>
+<tr>
+<td>Player</td>
+<td>Saka, Arsenal, midfielder</td>
+</tr>
+<tr>
+<td>Price</td>
+<td>£9.4m</td>
+</tr>
+<tr>
+<td>Owned by</td>
+<td>4.5% of managers</td>
+</tr>
+<tr>
+<td>Status</td>
+<td>Injured</td>
+</tr>
+<tr>
+<td>News, as FPL wrote it</td>
+<td>Thigh injury - Expected back 2 Jan</td>
+</tr>
+<tr>
+<td>Parsed from the news</td>
+<td>Reason injury, body part thigh, expected back 2027-01-02</td>
+</tr>
+</tbody>
+</table></div>
+<p>One player in one gameweek, from <code>player_gameweeks</code>:</p>
+<div style="overflow-x:auto"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Season and gameweek</td>
+<td>2026-27, gameweek 17</td>
+</tr>
+<tr>
+<td>Player</td>
+<td>Haaland</td>
+</tr>
+<tr>
+<td>Minutes</td>
+<td>90</td>
+</tr>
+<tr>
+<td>Points</td>
+<td>12</td>
+</tr>
+<tr>
+<td>Goals and assists</td>
+<td>1 goal, 1 assist</td>
+</tr>
+<tr>
+<td>Expected goals</td>
+<td>0.75</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>player_daily</code> grows by about 700 rows a day, one for every player in the game, and only exists from 30 December 2026. <code>player_gameweeks</code> goes back to 2016-17. Every column is described in the data dictionary that ships with each weekly release and in the dbt docs.</p>
 <h2>What runs each morning</h2>
 <p>Every day at 06:17 UTC, a GitHub Actions job starts an Airflow DAG with seven tasks. It snapshots the API, loads that snapshot and ten past seasons into DuckDB, reads the new injury news, builds the dbt models, saves the next gameweek’s forecast if the deadline hasn’t passed, writes a status file, and finally rebuilds everything in BigQuery.</p>
 <figure style="margin:28px 0;width:min(900px,calc(100vw - 48px))"><img src="pipeline.svg" alt="The daily run: the FPL API, ten past seasons and Claude feed seven Airflow tasks in order, which write to the snapshots branch, the open dataset, the status page and BigQuery" style="width:100%;border:1px solid #D9D9D9"></figure>
@@ -70,7 +154,7 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 <p>Before building anything, I looked at the actual news. Of the 136 distinct lines on 30 December, FPL had written almost all of them from a handful of templates, and four simple pattern rules read 133. Having a model read every line would have been paying for a regex’s job.</p>
 <p>So the rules go first, and Claude only sees the lines they can’t read. Anything neither can read waits in a review queue and never reaches the tables. Each line is parsed once and cached, there’s a hard cap on calls per run, and the GitHub job signs in to Anthropic with a short-lived token rather than a stored key.</p>
 <p>To know whether either one was right, I labeled all 136 lines by hand and scored both:</p>
-<table>
+<div style="overflow-x:auto"><table>
 <thead>
 <tr>
 <th>Parser</th>
@@ -93,7 +177,7 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 <td>About 2 cents for all 136</td>
 </tr>
 </tbody>
-</table>
+</table></div>
 <p>The two lines the rules missed were the ones with no template at all, like “not included in squad.” That’s the case for the split: the rules do the bulk for nothing, and the model closes the gap for about a hundredth of a cent a line.</p>
 <h2>A forecast on the record</h2>
 <p>It’s easy to build a forecast that looks great on games that have already happened. The only honest test is to write it down first. So the pipeline saves a points forecast for every player before each gameweek deadline. It can be refreshed each morning as news comes in, but once the deadline passes the file is never written again, and the commit history of the <code>snapshots</code> branch shows exactly when each version was saved.</p>
