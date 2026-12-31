@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building a pipeline that can't miss a day, Tunde Rockson</title>
+<meta name="description" content="How a daily Fantasy Premier League pipeline is built: snapshots that can never be refetched, injury news read by rules and Claude, and a forecast frozen before every deadline.">
+<meta property="og:title" content="Building a pipeline that can't miss a day">
+<meta property="og:description" content="A daily Fantasy Premier League pipeline in Airflow, dbt and BigQuery, with injury news read by rules and Claude and a forecast frozen before every deadline.">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="https://tunderockson.com/fpl/">
+<meta property="og:type" content="article">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111'/%3E%3Ctext x='4' y='25' font-family='Arial' font-weight='900' font-size='22' fill='%23fff'%3ET%3C/text%3E%3Crect x='22' y='20' width='5' height='5' fill='%23D7191E'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text-underline-offset:4px}a:hover{color:#D7191E}
+.prose h2{margin:44px 0 12px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:34px;text-transform:uppercase;border-top:2px solid #111;padding-top:12px}
+.prose p,.prose li{font-size:18px;line-height:1.65}
+.prose ul{padding-left:22px}
+.prose code{font-family:ui-monospace,Menlo,monospace;font-size:15px;background:#F2F2F2;padding:1px 5px}
+.prose table{border-collapse:collapse;width:100%;font-size:16px;margin:8px 0 4px}
+.prose th{text-align:left;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:15px;font-weight:600;text-transform:uppercase;color:#555;padding:8px 12px 8px 0;border-bottom:1px solid #D9D9D9}
+.prose td{padding:10px 12px 10px 0;border-bottom:1px solid #D9D9D9}
+.prose tbody tr:last-child td{border-bottom:2px solid #111}
+.links{display:flex;flex-wrap:wrap;gap:8px 26px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:19px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+</style>
+</head>
+<body>
+<div style="background: #FFFFFF; color: #111111; font-family: 'Source Serif 4', Georgia, serif; min-height: 100vh">
+<div style="max-width: 1180px; margin: 0 auto; padding: 0 24px">
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 32px; padding: 22px 0; border-bottom: 2px solid #111111; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 17px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase">
+<a href="../" style="text-decoration: none">Tunde Rockson</a>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 26px">
+<a href="../#work" style="text-decoration: none">Work</a>
+<a href="../#football" style="text-decoration: none">Peripheral Football</a>
+</nav>
+</header>
+<article class="prose" style="max-width: 720px; padding: 56px 0 24px">
+<p class="cond" style="margin:0 0 10px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:17px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#D7191E">Project 01, FPL pipeline</p>
+<h1 style="margin:0 0 24px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:clamp(48px,7vw,84px);line-height:.92;text-transform:uppercase">Building a pipeline that can't miss a day<span style="color:#D7191E">.</span></h1>
+<p class="links"><a href="https://github.com/TundeRockson/fpl-pipeline">Code</a><a href="status/">Live status</a><a href="https://github.com/TundeRockson/fpl-pipeline/releases">Open dataset</a></p>
+<h2>The problem</h2>
+<p>The Fantasy Premier League API will tell you anything about right now. It will tell you a player’s price, how many managers own him and what his injury news says. What it won’t tell you is what any of those were last week. Points from an old gameweek can be fetched forever, but prices, ownership and news are overwritten the moment they change.</p>
+<p>That one fact shaped the whole project. If I want to ask questions like whether price rises chase points or what “expected back 16 Jan” usually turns out to mean, I need my own daily record, modeled the way I want it, and every day I don’t save is a day I can never get back. So the first rule was that the pipeline can’t miss a day, and the second was that when something breaks, it should break in a way that costs me a rerun rather than a day of data.</p>
+<h2>What runs each morning</h2>
+<p>Every day at 06:17 UTC, a GitHub Actions job starts an Airflow DAG with seven tasks. It snapshots the API, loads that snapshot and ten past seasons into DuckDB, reads the new injury news, builds the dbt models, saves the next gameweek’s forecast if the deadline hasn’t passed, writes a status file, and finally rebuilds everything in BigQuery.</p>
+<p>The snapshot goes first because it’s the only step that can’t be redone later. Everything is committed to a separate <code>snapshots</code> branch of the repo, gzipped with a manifest and a checksum per file, so <code>main</code> only ever holds code and the data has a history of its own.</p>
+<p>A few choices I’d make again:</p>
+<ul>
+<li><strong>Check the shape before saving anything.</strong> The API is unofficial and undocumented. If FPL renames a field my models rely on, the run stops with a clear error instead of quietly saving data nothing can read.</li>
+<li><strong>Work the season out from the data.</strong> Nothing in the code says “2026-27”. Each snapshot’s season comes from the date of gameweek 1’s deadline, so the pipeline will roll into next season by itself.</li>
+<li><strong>Key players on the id that lasts.</strong> FPL gives every player a new <code>id</code> each season. Its <code>code</code> field stays with him for his career, so that’s what every table joins on.</li>
+<li><strong>Pin and archive the history.</strong> The past seasons come from a volunteer-run dataset. I pinned the download to one commit and saved a copy alongside the snapshots, so a change or a deleted repo upstream can’t change my numbers.</li>
+</ul>
+<h2>Rules before a model</h2>
+<p>I wanted a language model somewhere in the pipeline, and FPL’s injury news looked like the obvious place: free text like “Hamstring injury - Expected back 16 Jan” that I wanted as fields I could query.</p>
+<p>Before building anything, I looked at the actual news. Of the 136 distinct lines on 30 December, FPL had written almost all of them from a handful of templates, and four simple pattern rules read 133. Having a model read every line would have been paying for a regex’s job.</p>
+<p>So the rules go first, and Claude only sees the lines they can’t read. Anything neither can read waits in a review queue and never reaches the tables. Each line is parsed once and cached, there’s a hard cap on calls per run, and the GitHub job signs in to Anthropic with a short-lived token rather than a stored key.</p>
+<p>To know whether either one was right, I labeled all 136 lines by hand and scored both:</p>
+<table>
+<thead>
+<tr>
+<th>Parser</th>
+<th>Reasons right</th>
+<th>Couldn’t read</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rules</td>
+<td>134 of 136</td>
+<td>2</td>
+<td>Free</td>
+</tr>
+<tr>
+<td>Claude Haiku 5.5</td>
+<td>136 of 136</td>
+<td>0</td>
+<td>About 2 cents for all 136</td>
+</tr>
+</tbody>
+</table>
+<p>The two lines the rules missed were the ones with no template at all, like “not included in squad.” That’s the case for the split: the rules do the bulk for nothing, and the model closes the gap for about a hundredth of a cent a line.</p>
+<h2>A forecast on the record</h2>
+<p>It’s easy to build a forecast that looks great on games that have already happened. The only honest test is to write it down first. So the pipeline saves a points forecast for every player before each gameweek deadline. It can be refreshed each morning as news comes in, but once the deadline passes the file is never written again, and the commit history of the <code>snapshots</code> branch shows exactly when each version was saved.</p>
+<p>The first version is simple on purpose. It splits a player’s points into how long he’ll play and what he does with the time: recent minutes, scaled by his chance of playing and his team’s fixtures that week, times a points rate that’s pulled toward his position’s average when he hasn’t played much. After each gameweek it’s scored against two baselines frozen at the same moment, his average over the last four gameweeks and FPL’s own expected points. If it can’t beat FPL’s number, I want to know that, and so will anyone reading the scoreboard.</p>
+<p>The first frozen forecast is for gameweek 19 of 2026-27.</p>
+<h2>Failing safely</h2>
+<p>Most of what makes this reliable came from something going wrong once. A rule I wrote to ignore saved forecast files also hid two dbt model folders, and CI couldn’t find them. BigQuery refused a test DuckDB had happily run, because it compared a number to text. A model contract caught DuckDB quietly adding whole numbers into a 128-bit type.</p>
+<p>What I took from those:</p>
+<ul>
+<li><strong>Never lose the snapshot.</strong> The commit step runs even when a later task fails. On the first BigQuery run the DAG failed, and the day’s data was still saved.</li>
+<li><strong>Two warehouses, one answer.</strong> The same dbt project builds in DuckDB and BigQuery, and the run fails if any table has a different row count in one than the other.</li>
+<li><strong>Make silence an alarm.</strong> The last task writes a status file that the public status page reads. A run that breaks, or never starts, writes nothing, so after 30 hours without one the page turns red.</li>
+<li><strong>Keep it cheap by design.</strong> BigQuery stays inside the free tier, loads are free batch jobs, every query is capped at 1 GB, and a $1 budget alert sits on top.</li>
+</ul>
+<h2>What’s next</h2>
+<p>The forecast gets its first score once gameweek 19 is played, and the scoreboard will live on the status page, losing weeks included. Every Monday the pipeline publishes an open dataset: one Parquet file with every player on every day since 30 December 2026, another with every player gameweek since 2016-17, and a data dictionary written from the dbt docs. Once a few weeks of prices and ownership have built up, the analysis starts, some of it here and some on Peripheral Football.</p>
+<h2>Analysis from this project</h2>
+<p style="color:#555555">The first piece, a running scoreboard for the forecast, follows once a few gameweeks have been scored. Until then the latest scores are on the <a href="status/">status page</a>.</p>
+</article>
+</div>
+</div>
+</body>
+</html>
