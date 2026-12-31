@@ -57,7 +57,7 @@ footer{padding:28px 0 48px;font-size:15px;color:#555}
 </header>
 
 <h1 class="cond">FPL pipeline<span style="color:#D7191E">.</span></h1>
-<p class="lead">Every morning at 06:17 UTC this pipeline snapshots the Fantasy Premier League API, rebuilds its dbt models, and saves a points forecast for the next gameweek before the deadline. This page is written by the run itself, so if it goes quiet, something broke.</p>
+<p class="lead">Every day this pipeline snapshots the Fantasy Premier League API, rebuilds its dbt models, and saves a points forecast for the next gameweek before the deadline. It’s scheduled for 06:17 UTC, with a second try at 18:47 if the first didn’t finish. This page is written by the run itself, so if it goes quiet, something broke.</p>
 
 <p id="headline" class="cond" style="margin:0 0 36px;font-size:24px;font-weight:600" hidden></p>
 <div id="message" hidden></div>
@@ -70,6 +70,7 @@ footer{padding:28px 0 48px;font-size:15px;color:#555}
 <div class="stat"><div class="label cond">Finished</div><div class="value" id="s-age"></div><div class="sub" id="s-when"></div></div>
 <div class="stat"><div class="label cond">Gameweek</div><div class="value" id="s-gw"></div><div class="sub" id="s-season"></div></div>
 <div class="stat"><div class="label cond">Players with news</div><div class="value" id="s-news"></div><div class="sub" id="s-players"></div></div>
+<div class="stat"><div class="label cond">BigQuery</div><div class="value" id="s-bq"></div><div class="sub" id="s-bq-sub"></div></div>
 <div class="stat"><div class="label cond">Next deadline</div><div class="value" id="s-deadline"></div><div class="sub" id="s-deadline-when"></div></div>
 </div>
 </section>
@@ -137,8 +138,16 @@ function render(s) {
   $("s-age").textContent = ago(s.generated_at);
   $("s-age").classList.toggle("late", late);
   $("s-when").textContent = fmt(s.generated_at);
-  $("run-note").textContent = late ? "Late: no run has finished in over " + LATE_AFTER_HOURS + " hours." : "On schedule.";
-  $("run-note").classList.toggle("late", late);
+  // BigQuery is the last step, after this file is first written, so it reports its own result
+  const bq = s.bigquery ? s.bigquery.state : null;
+  const bqProblem = bq && bq !== "ok" && bq !== "skipped"
+    ? (bq === "failed" ? "The BigQuery step failed." : "The BigQuery step didn't finish.") : "";
+  $("run-note").textContent = late ? "Late: no run has finished in over " + LATE_AFTER_HOURS + " hours."
+    : bqProblem ? bqProblem + " The snapshot and forecast are saved." : "On schedule.";
+  $("run-note").classList.toggle("late", late || !!bqProblem);
+  $("s-bq").textContent = {ok: "Matched", skipped: "Skipped", failed: "Failed"}[bq] || (bq ? "Unfinished" : "n/a");
+  $("s-bq").classList.toggle("late", !!bqProblem);
+  $("s-bq-sub").textContent = bq === "ok" ? "same row counts as DuckDB" : "";
 
   const snap = s.last_snapshot || {};
   $("s-gw").textContent = snap.current_gameweek ?? "n/a";
@@ -218,8 +227,9 @@ function render(s) {
   const review = (s.news && s.news.by_parser && s.news.by_parser.review) || 0;
   $("headline").textContent = late
     ? "Late. No run has finished in over " + LATE_AFTER_HOURS + " hours."
+    : bqProblem ? bqProblem + " Last snapshot " + ago(s.generated_at) + "."
     : "Running. Last snapshot " + ago(s.generated_at) + (review ? ", with " + review + " news line" + (review === 1 ? "" : "s") + " waiting for review." : ", nothing waiting for review.");
-  $("headline").style.color = late ? "#D7191E" : "#111111";
+  $("headline").style.color = late || bqProblem ? "#D7191E" : "#111111";
   $("headline").hidden = false;
   $("gen").textContent = "Status written " + fmt(s.generated_at) + ".";
   $("content").hidden = false;

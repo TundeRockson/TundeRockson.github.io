@@ -52,12 +52,12 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 <div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">0</div><div style="font-size:15px;color:#555">stored keys</div></div>
 </div>
 <h2>The problem</h2>
-<p>The Fantasy Premier League API will tell you anything about right now. It will tell you a player’s price, how many managers own him and what his injury news says. What it won’t tell you is what any of those were last week. Points from an old gameweek can be fetched forever, but prices, ownership and news are overwritten the moment they change.</p>
+<p>The Fantasy Premier League API will tell you anything about right now. It will tell you a player’s price, how many managers own him and what his injury news says. What it won’t tell you is how any of those moved from one day to the next. Points from an old gameweek can be fetched forever, but FPL keeps only one price and one ownership figure per gameweek, and old injury news isn’t kept at all.</p>
 <p>That one fact shaped the whole project. If I want to ask questions like whether price rises chase points or what “expected back 16 Jan” usually turns out to mean, I need my own daily record, modeled the way I want it, and every day I don’t save is a day I can never get back. So the first rule was that the pipeline can’t miss a day, and the second was that when something breaks, it should break in a way that costs me a rerun rather than a day of data.</p>
 <p>It’s built for two kinds of reader. FPL managers and analysts get a daily history the official game doesn’t keep, published every week as an open dataset. And the analysis I write, here and on Peripheral Football, gets a source I can stand behind.</p>
 <h2>What the data is</h2>
 <p>Fantasy Premier League is the official fantasy game for English football’s top division, played by millions of people. Each manager picks a squad of 15 real players on a fixed budget, and those players score points from what they do in real matches: minutes played, goals, assists, clean sheets and so on. The season is split into 38 gameweeks, each with a deadline after which squads are locked.</p>
-<p>Three things about a player change from day to day, and they’re the part the game never keeps:</p>
+<p>Three things about a player change from day to day, and the game doesn’t keep that daily record:</p>
 <ul>
 <li><strong>Price.</strong> Each player has a price in millions of pounds, and it rises or falls by £0.1m overnight as managers buy and sell him.</li>
 <li><strong>Ownership.</strong> The share of all managers who have him in their squad.</li>
@@ -140,7 +140,7 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 </table></div>
 <p><code>player_daily</code> grows by about 700 rows a day, one for every player in the game, and only exists from 30 December 2026. <code>player_gameweeks</code> goes back to 2016-17. Every column is described in the data dictionary that ships with each weekly release and in the dbt docs.</p>
 <h2>What runs each morning</h2>
-<p>Every day at 06:17 UTC, a GitHub Actions job builds the project’s Docker image and runs an Airflow DAG with seven tasks inside it. It snapshots the API, loads that snapshot and ten past seasons into DuckDB, reads the new injury news, builds the dbt models, saves the next gameweek’s forecast if the deadline hasn’t passed, writes a status file, and finally brings BigQuery up to date.</p>
+<p>Every day at 06:17 UTC, a GitHub Actions job builds the project’s Docker image and runs an Airflow DAG with seven tasks inside it. It snapshots the API, loads that snapshot and ten past seasons into DuckDB, reads the new injury news, builds the dbt models, saves the next gameweek’s forecast if the deadline hasn’t passed, writes a status file, and finally brings BigQuery up to date. GitHub sometimes starts scheduled jobs late or drops one, so a second run is set for 18:47 UTC. It stops at once if the morning’s run finished.</p>
 <figure style="margin:28px 0;width:min(900px,calc(100vw - 48px))"><img src="pipeline.svg" alt="The daily run: the FPL API, ten past seasons and Claude feed seven Airflow tasks in order, which write to the snapshots branch, the open dataset, the status page and BigQuery" style="width:100%;border:1px solid #D9D9D9"></figure>
 <p>The snapshot goes first because it’s the only step that can’t be redone later. Everything is committed to a separate <code>snapshots</code> branch of the repo, gzipped with a manifest and a checksum per file, so <code>main</code> only ever holds code and the data has a history of its own.</p>
 <p>A few choices I’d make again:</p>
@@ -197,7 +197,7 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 <ul>
 <li><strong>Partition by month, touch only what changes.</strong> In BigQuery the raw snapshots and the daily player table are partitioned by month, not by day, because a day is only about 700 rows. A daily run replaces the current month and merges only the current season, since past seasons never change. A full rebuild is one switch away when it’s needed.</li>
 <li><strong>A plain first forecast.</strong> No machine learning yet. A simple, explainable version sets the bar that later versions have to beat in public.</li>
-<li><strong>One run a day.</strong> Prices change overnight, so a morning snapshot catches each day’s price. Ownership and news move during the day too, but one consistent daily reading answers the questions I care about and keeps the record simple.</li>
+<li><strong>One reading a day.</strong> Prices change overnight, so a morning snapshot catches each day’s price. Ownership and news move during the day too, but one consistent daily reading answers the questions I care about and keeps the record simple.</li>
 <li><strong>Rules first, even with a model available.</strong> The model is better on the odd lines, but rules are free, fast and predictable for the 98% that follow a template.</li>
 </ul>
 <h2>What’s next</h2>
