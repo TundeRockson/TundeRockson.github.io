@@ -59,6 +59,7 @@ footer{padding:28px 0 48px;font-size:15px;color:#555}
 <h1 class="cond">FPL pipeline<span style="color:#D7191E">.</span></h1>
 <p class="lead">Every morning at 06:17 UTC this pipeline snapshots the Fantasy Premier League API, rebuilds its dbt models, and saves a points forecast for the next gameweek before the deadline. This page is written by the run itself, so if it goes quiet, something broke.</p>
 
+<p id="headline" class="cond" style="margin:0 0 36px;font-size:24px;font-weight:600" hidden></p>
 <div id="message" hidden></div>
 
 <div id="content" hidden>
@@ -84,7 +85,8 @@ footer{padding:28px 0 48px;font-size:15px;color:#555}
 </section>
 
 <section class="section" aria-labelledby="h-sc">
-<div class="head"><h2 id="h-sc" class="cond">How the forecasts scored</h2><p class="note">Average miss in points per player who played. Lower is better.</p></div>
+<div class="head"><h2 id="h-sc" class="cond">How the forecasts scored</h2><p class="note">Average miss in points per player who played. Lower is better. Every frozen gameweek is listed, losses included.</p></div>
+<p id="record" style="margin:0 0 16px;font-size:18px" hidden></p>
 <div class="scroll"><table><thead><tr><th>Gameweek</th><th class="num">This forecast</th><th class="num">Last 4 average</th><th class="num">FPL expected points</th></tr></thead><tbody id="sc"></tbody></table></div>
 </section>
 
@@ -207,6 +209,18 @@ function render(s) {
   $("n-review").textContent = n.by_parser.review || 0;
   $("n-review").classList.toggle("late", (n.by_parser.review || 0) > 0);
 
+  const scored = keys.filter(k => byGw[k]["forecast"] != null && byGw[k]["FPL expected points"] != null);
+  if (scored.length) {
+    const wins = scored.filter(k => byGw[k]["forecast"] < byGw[k]["FPL expected points"]).length;
+    $("record").textContent = "This forecast has beaten FPL's own expected points in " + wins + " of " + scored.length + " scored gameweek" + (scored.length === 1 ? "" : "s") + ".";
+    $("record").hidden = false;
+  }
+  const review = (s.news && s.news.by_parser && s.news.by_parser.review) || 0;
+  $("headline").textContent = late
+    ? "Late. No run has finished in over " + LATE_AFTER_HOURS + " hours."
+    : "Running. Last snapshot " + ago(s.generated_at) + (review ? ", with " + review + " news line" + (review === 1 ? "" : "s") + " waiting for review." : ", nothing waiting for review.");
+  $("headline").style.color = late ? "#D7191E" : "#111111";
+  $("headline").hidden = false;
   $("gen").textContent = "Status written " + fmt(s.generated_at) + ".";
   $("content").hidden = false;
 }
