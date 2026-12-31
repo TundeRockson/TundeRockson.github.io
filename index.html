@@ -21,6 +21,10 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 .work{border-collapse:separate;border-spacing:0;overflow:clip}
 .work th,.work td{border-bottom:1px solid #D9D9D9;vertical-align:top}
 .work tbody tr:last-child th,.work tbody tr:last-child td{border-bottom:2px solid #111111}
+.work.collapsed tbody tr:nth-child(n+5){display:none}
+.work.collapsed tbody tr:nth-child(4) th,.work.collapsed tbody tr:nth-child(4) td{border-bottom:2px solid #111111}
+.more-work{align-self:flex-start;background:none;border:0;padding:4px 0;cursor:pointer;color:#111111;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:19px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;text-decoration:underline;text-decoration-color:#D7191E;text-decoration-thickness:2px;text-underline-offset:4px}
+.more-work:hover{color:#D7191E}
 </style>
 </head>
 <body>
@@ -98,6 +102,24 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 </tbody>
 </table>
 </div>
+<button type="button" class="more-work" id="more-work" aria-expanded="false" hidden></button>
+<script>
+// show the first four projects; the rest sit behind a button. With scripts off, all of them show.
+(function () {
+  var table = document.querySelector(".work"), button = document.getElementById("more-work");
+  var extra = table.tBodies[0].rows.length - 4;
+  if (extra < 1) return;
+  table.classList.add("collapsed");
+  button.hidden = false;
+  function label() {
+    var open = !table.classList.contains("collapsed");
+    button.textContent = open ? "Show fewer" : "See " + extra + " more";
+    button.setAttribute("aria-expanded", String(open));
+  }
+  button.addEventListener("click", function () { table.classList.toggle("collapsed"); label(); });
+  label();
+})();
+</script>
 </section>
 
 <section id="football" aria-label="Peripheral Football" style="background: #111111; color: #FFFFFF; margin: 0 -24px; padding: 64px 24px">
