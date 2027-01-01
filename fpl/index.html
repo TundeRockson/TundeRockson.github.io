@@ -28,6 +28,14 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 .prose th{text-align:left;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:15px;font-weight:600;text-transform:uppercase;color:#555;padding:8px 12px 8px 0;border-bottom:1px solid #D9D9D9}
 .prose td{padding:10px 12px 10px 0;border-bottom:1px solid #D9D9D9}
 .prose tbody tr:last-child td{border-bottom:2px solid #111}
+.prose h3{margin:30px 0 6px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:24px}
+.cap{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:20px 0 0;width:min(900px,calc(100vw - 48px))}.prose .cap span{font-size:15px;color:#555}
+.wide{overflow-x:auto;width:min(900px,calc(100vw - 48px))}
+.prose table.data{font:13px/1.5 ui-monospace,Menlo,monospace;white-space:nowrap;margin:6px 0 10px}
+.prose .data th{font:600 12px ui-monospace,Menlo,monospace;text-transform:none;background:#111;color:#fff;padding:7px 10px;border:0}
+.prose .data td{padding:7px 10px;border:1px solid #D9D9D9}.prose .data .hit{background:#FDECEC}.prose .data th.hit{background:#D7191E}
+.prose .data i{color:#767676}
+.prose pre{background:#111;color:#fff;padding:16px 18px;overflow-x:auto;font-size:14px;line-height:1.6}.prose pre code{background:none;padding:0;font-size:14px}
 .links{display:flex;flex-wrap:wrap;gap:8px 26px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:19px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
 </style>
 </head>
@@ -44,7 +52,7 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 <article class="prose" style="max-width: 720px; padding: 56px 0 24px">
 <p class="cond" style="margin:0 0 10px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:17px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#D7191E">Project 01, FPL pipeline</p>
 <h1 style="margin:0 0 24px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:clamp(48px,7vw,84px);line-height:.92;text-transform:uppercase">Building a pipeline that can't miss a day<span style="color:#D7191E">.</span></h1>
-<p class="links"><a href="https://github.com/TundeRockson/fpl-pipeline">Code</a><a href="status/">Live status</a><a href="https://github.com/TundeRockson/fpl-pipeline/releases">Open dataset</a><a href="docs/">dbt docs</a></p>
+<p class="links"><a href="https://github.com/TundeRockson/fpl-pipeline">Code</a><a href="status/">Live status</a><a href="https://github.com/TundeRockson/fpl-pipeline/releases">Open dataset</a><a href="docs/">dbt docs</a><a href="#tables">See the tables</a><a href="#run">Run it</a></p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:36px 0 8px;border-top:2px solid #111;padding-top:16px">
 <div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">7</div><div style="font-size:15px;color:#555">tasks every morning</div></div>
 <div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">10</div><div style="font-size:15px;color:#555">past seasons alongside</div></div>
@@ -147,9 +155,94 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 <ul>
 <li><strong>Check the shape before saving anything.</strong> The API is unofficial and undocumented. If FPL renames a field my models rely on, the run stops with a clear error instead of quietly saving data nothing can read.</li>
 <li><strong>Work the season out from the data.</strong> Nothing in the code says “2026-27”. Each snapshot’s season comes from the date of gameweek 1’s deadline, so the pipeline will roll into next season by itself.</li>
-<li><strong>Key players on the id that lasts.</strong> FPL gives every player a new <code>id</code> each season. Its <code>code</code> field stays with him for his career, so that’s what every table joins on.</li>
+<li><strong>Key players on the id that lasts.</strong> FPL gives every player a new <code>id</code> each season. Its <code>code</code> field stays with him for his career, so that’s what ties his seasons together.</li>
 <li><strong>Pin and archive the history.</strong> The past seasons come from a volunteer-run dataset. I pinned the download to one commit and saved a copy alongside the snapshots, so a change or a deleted repo upstream can’t change my numbers.</li>
 </ul>
+<h2 id="tables">The same player in every layer</h2>
+<p>The dbt project has 16 models in three layers on top of nine raw tables. The rows below are real, from 1 January 2027, and most of them follow Haaland so you can see what each layer does to him.</p>
+<figure style="margin:28px 0;width:min(900px,calc(100vw - 48px))"><a href="lineage.png"><img src="lineage.png" alt="The dbt lineage graph, from nine raw tables on the left to four finished tables on the right" loading="lazy" style="width:100%;border:1px solid #D9D9D9"></a><figcaption style="font-size:15px;color:#555;margin-top:8px">The dbt lineage graph. Green boxes are raw tables, blue boxes are models, and data flows left to right. The <a href="docs/">dbt docs</a> have the clickable version.</figcaption></figure>
+<h3>Raw: what the API sent</h3>
+<p>Each record is kept whole, as JSON, in one column. A new field can’t break the load, and every field FPL sends for him is kept. There are three rows because there are three days of snapshots.</p>
+<p class="cap"><code>snapshot_players</code><span>2,082 rows</span></p>
+<div class="wide" tabindex="0" role="region" aria-label="Sample rows from snapshot_players"><table class="data">
+<thead><tr><th>snapshot_date</th><th>record_id</th><th>payload</th></tr></thead>
+<tbody>
+<tr><td>2026-12-30</td><td>411</td><td>{&quot;assists&quot;: 1, &quot;birth_date&quot;: &quot;2000-07-21&quot;,…</td></tr>
+<tr><td>2026-12-31</td><td>411</td><td>{&quot;assists&quot;: 1, &quot;birth_date&quot;: &quot;2000-07-21&quot;,…</td></tr>
+<tr><td>2027-01-01</td><td>411</td><td>{&quot;assists&quot;: 1, &quot;birth_date&quot;: &quot;2000-07-21&quot;,…</td></tr>
+</tbody>
+</table></div>
+<h3>Staging: readable columns</h3>
+<p>The same rows with a column per field, clear names and proper types. FPL sends the price as 159; here it’s 15.9. His ownership is already drifting down.</p>
+<p class="cap"><code>stg_fpl__players</code><span>2,082 rows</span></p>
+<div class="wide" tabindex="0" role="region" aria-label="Sample rows from stg_fpl__players"><table class="data">
+<thead><tr><th>snapshot_date</th><th>player_id</th><th>player_code</th><th>web_name</th><th>team_id</th><th>position_id</th><th>price</th><th>selected_by_percent</th></tr></thead>
+<tbody>
+<tr><td>2026-12-30</td><td>411</td><td>223094</td><td>Haaland</td><td>15</td><td>4</td><td>15.9</td><td>79.3</td></tr>
+<tr><td>2026-12-31</td><td>411</td><td>223094</td><td>Haaland</td><td>15</td><td>4</td><td>15.9</td><td>78.9</td></tr>
+<tr><td>2027-01-01</td><td>411</td><td>223094</td><td>Haaland</td><td>15</td><td>4</td><td>15.9</td><td>78.6</td></tr>
+</tbody>
+</table></div>
+<h3>Intermediate: eleven seasons in one list</h3>
+<p>Ten past seasons come from the history files and this one from the daily snapshots. His <code>player_id</code> is different every year. His <code>player_code</code> never changes, so that’s the key for following him across seasons.</p>
+<p class="cap"><code>int_players</code><span>8,053 rows</span></p>
+<div class="wide" tabindex="0" role="region" aria-label="Sample rows from int_players"><table class="data">
+<thead><tr><th>season</th><th>player_id</th><th class=hit>player_code</th><th>web_name</th><th>team_id</th><th>team_code</th></tr></thead>
+<tbody>
+<tr><td>2022-23</td><td>318</td><td class=hit>223094</td><td>Haaland</td><td>13</td><td>43</td></tr>
+<tr><td>2023-24</td><td>355</td><td class=hit>223094</td><td>Haaland</td><td>13</td><td>43</td></tr>
+<tr><td>2024-25</td><td>351</td><td class=hit>223094</td><td>Haaland</td><td>13</td><td>43</td></tr>
+<tr><td>2025-26</td><td>430</td><td class=hit>223094</td><td>Haaland</td><td>13</td><td>43</td></tr>
+<tr><td>2026-27</td><td>411</td><td class=hit>223094</td><td>Haaland</td><td>15</td><td>43</td></tr>
+</tbody>
+</table></div>
+<p>Some gameweeks give a club two matches. History has one row per match, so this layer adds them up. Gameweek 20 of 2022-23 was one of those:</p>
+<p class="cap"><code>stg_history__gameweeks</code><span>253,890 rows</span></p>
+<div class="wide" tabindex="0" role="region" aria-label="Sample rows from stg_history__gameweeks"><table class="data">
+<thead><tr><th>season</th><th>gameweek</th><th>fixture_id</th><th class=hit>minutes</th><th class=hit>total_points</th><th class=hit>goals</th><th class=hit>expected_goals</th></tr></thead>
+<tbody>
+<tr><td>2022-23</td><td>20</td><td>68</td><td class=hit>89</td><td class=hit>6</td><td class=hit>1</td><td class=hit>1.14</td></tr>
+<tr><td>2022-23</td><td>20</td><td>196</td><td class=hit>90</td><td class=hit>2</td><td class=hit>0</td><td class=hit>0.16</td></tr>
+</tbody>
+</table></div>
+<p class="cap"><code>int_player_gameweeks</code><span>256,759 rows</span></p>
+<div class="wide" tabindex="0" role="region" aria-label="Sample rows from int_player_gameweeks"><table class="data">
+<thead><tr><th>season</th><th>gameweek</th><th>fixtures</th><th class=hit>minutes</th><th class=hit>total_points</th><th class=hit>goals</th><th class=hit>expected_goals</th></tr></thead>
+<tbody>
+<tr><td>2022-23</td><td>20</td><td>2</td><td class=hit>179</td><td class=hit>8</td><td class=hit>1</td><td class=hit>1.29</td></tr>
+</tbody>
+</table></div>
+<h3>Marts: the finished tables</h3>
+<p>Id numbers become names, each day sits beside the one before it, and the injury news arrives already parsed.</p>
+<p class="cap"><code>player_daily</code><span>2,082 rows</span></p>
+<div class="wide" tabindex="0" role="region" aria-label="Sample rows from player_daily"><table class="data">
+<thead><tr><th>web_name</th><th>team_short_name</th><th>position</th><th>price</th><th>price_change</th><th>selected_by_percent</th><th>news_reason</th><th>news_body_part</th><th>news_expected_return_date</th></tr></thead>
+<tbody>
+<tr><td>Haaland</td><td>MCI</td><td>FWD</td><td>15.9</td><td>0.0</td><td>78.6</td><td><i>null</i></td><td><i>null</i></td><td><i>null</i></td></tr>
+<tr><td>Rogers</td><td>CHE</td><td>MID</td><td>8.2</td><td>0.1</td><td>45.0</td><td><i>null</i></td><td><i>null</i></td><td><i>null</i></td></tr>
+<tr><td>Hill</td><td>BOU</td><td>DEF</td><td>6.0</td><td>0.0</td><td>10.6</td><td>injury</td><td>head</td><td><i>null</i></td></tr>
+<tr><td>Saka</td><td>ARS</td><td>MID</td><td>9.4</td><td>0.0</td><td>4.4</td><td>injury</td><td>thigh</td><td>2027-01-02</td></tr>
+</tbody>
+</table></div>
+<p class="cap"><code>player_gameweeks</code><span>256,759 rows</span></p>
+<div class="wide" tabindex="0" role="region" aria-label="Sample rows from player_gameweeks"><table class="data">
+<thead><tr><th>season</th><th>gameweek</th><th>web_name</th><th>minutes</th><th>total_points</th><th>goals</th><th>assists</th><th>expected_goals</th></tr></thead>
+<tbody>
+<tr><td>2026-27</td><td>18</td><td>Haaland</td><td>90</td><td>2</td><td>0</td><td>0</td><td>0.18</td></tr>
+<tr><td>2026-27</td><td>17</td><td>Haaland</td><td>90</td><td>12</td><td>1</td><td>1</td><td>0.75</td></tr>
+<tr><td>2026-27</td><td>16</td><td>Haaland</td><td>90</td><td>13</td><td>2</td><td>0</td><td>1.17</td></tr>
+</tbody>
+</table></div>
+<p class="cap"><code>forecast_candidates</code><span>695 rows</span></p>
+<div class="wide" tabindex="0" role="region" aria-label="Sample rows from forecast_candidates"><table class="data">
+<thead><tr><th>gameweek</th><th>web_name</th><th>expected_minutes</th><th>points_per_90</th><th>forecast_points</th><th>baseline_last_4_average</th><th>baseline_fpl_expected_points</th></tr></thead>
+<tbody>
+<tr><td>19</td><td>Barnes</td><td>84.75</td><td>7.78</td><td>7.33</td><td>9.5</td><td>9.2</td></tr>
+<tr><td>19</td><td>Haaland</td><td>90.0</td><td>7.07</td><td>7.07</td><td>8.25</td><td>7.8</td></tr>
+<tr><td>19</td><td>Rashford</td><td>78.0</td><td>7.15</td><td>6.19</td><td>8.25</td><td>5.5</td></tr>
+</tbody>
+</table></div>
+<p>The fourth mart, <code>forecast_scores</code>, is empty until gameweek 19 has been played. Every build also runs 38 data tests across these tables, and a failed test stops everything downstream of it.</p>
 <h2>Rules before a model</h2>
 <p>I wanted a language model somewhere in the pipeline, and FPL’s injury news looked like the obvious place: free text like “Hamstring injury - Expected back 16 Jan” that I wanted as fields I could query.</p>
 <p>Before building anything, I looked at the actual news. Of the 136 distinct lines on 30 December, FPL had written almost all of them from a handful of templates, and four simple pattern rules read 133. Having a model read every line would have been paying for a regex’s job.</p>
@@ -185,7 +278,7 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 <p>The first version is simple on purpose. It splits a player’s points into how long he’ll play and what he does with the time: recent minutes, scaled by his chance of playing and his team’s fixtures that week, times a points rate that’s pulled toward his position’s average when he hasn’t played much. After each gameweek it’s scored against two baselines frozen at the same moment, his average over the last four gameweeks and FPL’s own expected points. If it can’t beat FPL’s number, I want to know that, and so will anyone reading the scoreboard.</p>
 <p>The first frozen forecast is for gameweek 19 of 2026-27.</p>
 <h2>Failing safely</h2>
-<p>Most of what makes this reliable came from something going wrong once. A rule I wrote to ignore saved forecast files also hid two dbt model folders, and CI couldn’t find them. BigQuery refused a test DuckDB had happily run, because it compared a number to text. A model contract caught DuckDB quietly adding whole numbers into a 128-bit type. The daily player table had never built in BigQuery at all, because BigQuery read a CTE named news as the whole row instead of its news column. And the first incremental run showed billing had never been linked to the Google Cloud project, so BigQuery was still in its sandbox, which allows no merges and deletes every table after 60 days.</p>
+<p>Most of what makes this reliable came from something going wrong once. A rule I wrote to ignore saved forecast files also hid two dbt model folders, and CI couldn’t find them. BigQuery refused a test DuckDB had happily run, because it compared a number to text. A model contract caught DuckDB quietly adding whole numbers into a 128-bit type. The daily player table had never built in BigQuery at all, because BigQuery read a CTE named news as the whole row instead of its news column. The 2025-26 history file listed two players twice in some early gameweeks, which doubled their points until exact repeats were dropped and a test was added to catch them. And the first incremental run showed billing had never been linked to the Google Cloud project, so BigQuery was still in its sandbox, which allows no merges and deletes every table after 60 days.</p>
 <p>What I took from those:</p>
 <ul>
 <li><strong>Never lose the snapshot.</strong> The commit step runs even when a later task fails. On the first BigQuery run the DAG failed, and the day’s data was still saved.</li>
@@ -200,6 +293,17 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 <li><strong>One reading a day.</strong> Prices change overnight, so a morning snapshot catches each day’s price. Ownership and news move during the day too, but one consistent daily reading answers the questions I care about and keeps the record simple.</li>
 <li><strong>Rules first, even with a model available.</strong> The model is better on the odd lines, but rules are free, fast and predictable for the 98% that follow a template.</li>
 </ul>
+<h2 id="run">Run it yourself</h2>
+<p>There’s no Airflow server behind this. GitHub starts Airflow in a container once a day, runs the DAG and throws the container away. To see Airflow’s own screens, run the project locally with Docker:</p>
+<pre tabindex="0"><code>git clone https://github.com/TundeRockson/fpl-pipeline.git
+cd fpl-pipeline
+git worktree add --detach store origin/snapshots   # the saved data
+echo "AIRFLOW_UID=$(id -u)" &gt; .env
+docker compose up airflow-init                     # first time only
+docker compose up -d</code></pre>
+<p>Then open <code>localhost:8080</code>, sign in with <code>airflow</code> as both the user name and the password, open <code>fpl_daily</code> and turn on its switch. The <code>store</code> line matters: it puts the past seasons where the DAG looks for them, and the build fails without them. A local run skips BigQuery and never writes to the live data. <code>docker compose down</code> stops it.</p>
+<figure style="margin:28px 0;width:min(900px,calc(100vw - 48px))"><a href="airflow-run.png"><img src="airflow-run.png" alt="Airflow showing a successful run with all seven tasks green" loading="lazy" style="width:100%;border:1px solid #D9D9D9"></a><figcaption style="font-size:15px;color:#555;margin-top:8px">A local run in Airflow: seven tasks, about 27 seconds. BigQuery takes no time here because it’s switched off locally.</figcaption></figure>
+<p>The <a href="https://github.com/TundeRockson/fpl-pipeline#running-it">README</a> has the steps without Docker too.</p>
 <h2>What’s next</h2>
 <p>The forecast gets its first score once gameweek 19 is played, and the scoreboard will live on the status page, losing weeks included. Every Monday the pipeline publishes an open dataset: one Parquet file with every player on every day since 30 December 2026, another with every player gameweek since 2016-17, and a data dictionary written from the dbt docs. Once a few weeks of prices and ownership have built up, the analysis starts, some of it here and some on Peripheral Football.</p>
 <h2>Analysis from this project</h2>
