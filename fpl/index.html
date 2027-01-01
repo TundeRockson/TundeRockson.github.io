@@ -48,188 +48,81 @@ a{color:#111111;text-decoration-color:#D7191E;text-decoration-thickness:2px;text
 <article class="prose" style="max-width: 720px; padding: 56px 0 24px">
 <p class="cond" style="margin:0 0 10px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:17px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#D7191E">Project 01, FPL pipeline</p>
 <h1 style="margin:0 0 24px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:clamp(48px,7vw,84px);line-height:.92;text-transform:uppercase">Building a pipeline that can't miss a day<span style="color:#D7191E">.</span></h1>
+<p style="font-size:22px;line-height:1.5;margin:0 0 24px">Fantasy Premier League overwrites its player data every day. This pipeline saves it first. It runs daily on Airflow, dbt and BigQuery, costs nothing in cloud fees, and has been live since 30 December 2026.</p>
 <p class="links"><a href="https://github.com/TundeRockson/fpl-pipeline">Code</a><a href="status/">Live status</a><a href="https://github.com/TundeRockson/fpl-pipeline/releases">Open dataset</a><a href="docs/">dbt docs</a></p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:36px 0 8px;border-top:2px solid #111;padding-top:16px">
-<div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">7</div><div style="font-size:15px;color:#555">tasks every morning</div></div>
-<div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">10</div><div style="font-size:15px;color:#555">past seasons alongside</div></div>
-<div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">2</div><div style="font-size:15px;color:#555">warehouses, one answer</div></div>
-<div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">0</div><div style="font-size:15px;color:#555">stored keys</div></div>
+<div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">256,759</div><div style="font-size:15px;color:#555">player gameweeks, back to 2016-17</div></div>
+<div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">38</div><div style="font-size:15px;color:#555">data tests on every build</div></div>
+<div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">2</div><div style="font-size:15px;color:#555">warehouses that have to agree</div></div>
+<div><div style="font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:46px;line-height:1">$0</div><div style="font-size:15px;color:#555">a month in cloud fees</div></div>
 </div>
 <h2>The problem</h2>
-<p>The Fantasy Premier League API will tell you anything about right now. It will tell you a player’s price, how many managers own him and what his injury news says. What it won’t tell you is how any of those moved from one day to the next. Points from an old gameweek can be fetched forever, but FPL keeps only one price and one ownership figure per gameweek, and old injury news isn’t kept at all.</p>
-<p>That one fact shaped the whole project. If I want to ask questions like whether price rises chase points or what “expected back 16 Jan” usually turns out to mean, I need my own daily record, modeled the way I want it, and every day I don’t save is a day I can never get back. So the first rule was that the pipeline can’t miss a day, and the second was that when something breaks, it should break in a way that costs me a rerun rather than a day of data.</p>
-<p>It’s built for two kinds of reader. FPL managers and analysts get a daily history the official game doesn’t keep, published every week as an open dataset. And the analysis I write, here and on Peripheral Football, gets a source I can stand behind.</p>
-<h2>What the data is</h2>
-<p>Fantasy Premier League is the official fantasy game for English football’s top division, played by millions of people. Each manager picks a squad of 15 real players on a fixed budget, and those players score points from what they do in real matches: minutes played, goals, assists, clean sheets and so on. The season is split into 38 gameweeks, each with a deadline after which squads are locked.</p>
-<p>Three things about a player change from day to day, and the game doesn’t keep that daily record:</p>
-<ul>
-<li><strong>Price.</strong> Each player has a price in millions of pounds, and it rises or falls by £0.1m overnight as managers buy and sell him.</li>
-<li><strong>Ownership.</strong> The share of all managers who have him in their squad.</li>
-<li><strong>Status and news.</strong> A flag for whether he’s available, plus a line of text such as “Thigh injury - Expected back 2 Jan” and a percentage chance of playing.</li>
-</ul>
-<p>Here is Haaland on 1 January 2027, as FPL sends him and as the pipeline leaves him:</p>
+<p>Fantasy Premier League (FPL) is a game where millions of people pick real footballers and score points from what those players do in matches. Its API will tell you anything about right now: a player’s price, how many managers own him, what his injury news says. It won’t tell you how any of that moved from one day to the next. It keeps one price and one ownership figure per gameweek, and no old injury news at all.</p>
+<p>I wanted to ask whether price rises chase points, and what “expected back 16 Jan” usually turns out to mean. That needs a daily record, and a day I don’t save is a day I can’t get back. So when something breaks, it should cost me a rerun and never a day of data.</p>
+<p>Here is one player on 1 January 2027, as FPL sends him and as the pipeline leaves him:</p>
 <div class="pair">
 <figure><figcaption>What FPL sends</figcaption><pre tabindex="0"><code>{
-  "code": 223094,
-  "web_name": "Haaland",
-  "team": 15,
-  "element_type": 4,
-  "now_cost": 159,
-  "selected_by_percent": "78.6",
-  "status": "a",
+  "code": 463981,
+  "web_name": "Hill",
+  "team": 3,
+  "element_type": 2,
+  "now_cost": 60,
+  "selected_by_percent": "10.6",
+  "news": "Head injury - 75% chance of playing",
   ... 102 more fields
 }</code></pre></figure>
 <figure><figcaption>What the pipeline makes</figcaption><table>
 <tbody>
-<tr><th scope="row">Player</th><td>Haaland, Man City, forward</td></tr>
-<tr><th scope="row">Price</th><td>£15.9m, no change</td></tr>
-<tr><th scope="row">Owned by</th><td>78.6% of managers</td></tr>
-<tr><th scope="row">The day before</th><td>78.9%</td></tr>
-<tr><th scope="row">Two days before</th><td>79.3%</td></tr>
-<tr><th scope="row">Status</th><td>Available</td></tr>
+<tr><th scope="row">Player</th><td>Hill, Bournemouth, defender</td></tr>
+<tr><th scope="row">Price</th><td>£6.0m, no change</td></tr>
+<tr><th scope="row">Injury</th><td>Head, 75% to play</td></tr>
+<tr><th scope="row">Owned by</th><td>10.6% of managers</td></tr>
+<tr><th scope="row">Day before</th><td>11.9%</td></tr>
+<tr><th scope="row">Two days before</th><td>13.5%</td></tr>
 </tbody></table></figure>
 </div>
-<p>The two earlier days are the point: FPL has already overwritten them. The pipeline keeps everything in two main tables. Here is one real row from each.</p>
-<p>One player on one day, from <code>player_daily</code>:</p>
-<div style="overflow-x:auto"><table>
-<thead>
-<tr>
-<th>Field</th>
-<th>Value</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Date</td>
-<td>2026-12-30</td>
-</tr>
-<tr>
-<td>Player</td>
-<td>Saka, Arsenal, midfielder</td>
-</tr>
-<tr>
-<td>Price</td>
-<td>£9.4m</td>
-</tr>
-<tr>
-<td>Owned by</td>
-<td>4.5% of managers</td>
-</tr>
-<tr>
-<td>Status</td>
-<td>Injured</td>
-</tr>
-<tr>
-<td>News, as FPL wrote it</td>
-<td>Thigh injury - Expected back 2 Jan</td>
-</tr>
-<tr>
-<td>Parsed from the news</td>
-<td>Reason injury, body part thigh, expected back 2027-01-02</td>
-</tr>
-</tbody>
-</table></div>
-<p>One player in one gameweek, from <code>player_gameweeks</code>:</p>
-<div style="overflow-x:auto"><table>
-<thead>
-<tr>
-<th>Field</th>
-<th>Value</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Season and gameweek</td>
-<td>2026-27, gameweek 17</td>
-</tr>
-<tr>
-<td>Player</td>
-<td>Haaland</td>
-</tr>
-<tr>
-<td>Minutes</td>
-<td>90</td>
-</tr>
-<tr>
-<td>Points</td>
-<td>12</td>
-</tr>
-<tr>
-<td>Goals and assists</td>
-<td>1 goal, 1 assist</td>
-</tr>
-<tr>
-<td>Expected goals</td>
-<td>0.75</td>
-</tr>
-</tbody>
-</table></div>
-<p><code>player_daily</code> grows by about 700 rows a day, one for every player in the game, and only exists from 30 December 2026. <code>player_gameweeks</code> goes back to 2016-17. Every column is described in the data dictionary that ships with each weekly release and in the dbt docs.</p>
+<p>FPL has already overwritten those two earlier figures. The full record is published every Monday as an open dataset.</p>
 <h2>What runs each morning</h2>
-<p>Every day at 06:17 UTC, a GitHub Actions job builds the project’s Docker image and runs an Airflow DAG with seven tasks inside it. It snapshots the API, loads that snapshot and ten past seasons into DuckDB, reads the new injury news, builds the dbt models, saves the next gameweek’s forecast if the deadline hasn’t passed, writes a status file, and finally brings BigQuery up to date. GitHub sometimes starts scheduled jobs late or drops one, so a second run is set for 18:47 UTC. It stops at once if the morning’s run finished.</p>
+<p>A GitHub Actions job builds the project’s Docker image and runs an Airflow DAG with seven tasks inside it. A second run is scheduled for the afternoon and stops at once if the morning’s run finished.</p>
 <figure style="margin:28px 0;width:min(900px,calc(100vw - 48px))"><img src="pipeline.svg" alt="The daily run: the FPL API, ten past seasons and Claude feed seven Airflow tasks in order, which write to the snapshots branch, the open dataset, the status page and BigQuery" style="width:100%;border:1px solid #D9D9D9"></figure>
-<p>The snapshot goes first because it’s the only step that can’t be redone later. Everything is committed to a separate <code>snapshots</code> branch of the repo, gzipped with a manifest and a checksum per file, so <code>main</code> only ever holds code and the data has a history of its own.</p>
-<p>A few choices I’d make again:</p>
+<p>The snapshot goes first because it’s the only step that can’t be redone later. Three choices matter most:</p>
 <ul>
-<li><strong>Check the shape before saving anything.</strong> The API is unofficial and undocumented. If FPL renames a field my models rely on, the run stops with a clear error instead of quietly saving data nothing can read.</li>
-<li><strong>Work the season out from the data.</strong> Nothing in the code says “2026-27”. Each snapshot’s season comes from the date of gameweek 1’s deadline, so the pipeline will roll into next season by itself.</li>
-<li><strong>Key players on the id that lasts.</strong> FPL gives every player a new <code>id</code> each season. Its <code>code</code> field stays with him for his career, so that’s what ties his seasons together.</li>
-<li><strong>Pin and archive the history.</strong> The past seasons come from a volunteer-run dataset. I pinned the download to one commit and saved a copy alongside the snapshots, so a change or a deleted repo upstream can’t change my numbers.</li>
+<li><strong>Check the shape before saving.</strong> The API is unofficial. If FPL renames a field my models need, the run stops with a clear error.</li>
+<li><strong>Work the season out from the data.</strong> Nothing in the code says “2026-27”, so it rolls into next season by itself.</li>
+<li><strong>Build twice and compare.</strong> The same dbt project runs in DuckDB and BigQuery, and the run fails if any finished table has a different row count.</li>
 </ul>
 <h2>Rules before a model</h2>
-<p>I wanted a language model somewhere in the pipeline, and FPL’s injury news looked like the obvious place: free text like “Hamstring injury - Expected back 16 Jan” that I wanted as fields I could query.</p>
-<p>Before building anything, I looked at the actual news. Of the 136 distinct lines on 30 December, FPL had written almost all of them from a handful of templates, and four simple pattern rules read 133. Having a model read every line would have been paying for a regex’s job.</p>
-<p>So the rules go first, and Claude only sees the lines they can’t read. Anything neither can read waits in a review queue and never reaches the tables. Each line is parsed once and cached, there’s a hard cap on calls per run, and the GitHub job signs in to Anthropic with a short-lived token rather than a stored key.</p>
-<p>To know whether either one was right, I labeled all 136 lines by hand and scored both:</p>
+<p>I wanted a language model in the pipeline, and FPL’s injury news looked like the obvious place. Before building anything, I read the news. FPL writes nearly all of it from a handful of templates, and four pattern rules read 134 of the 136 distinct lines. Having a model read every line would have been paying for a regex’s job.</p>
+<p>So the rules go first, and Claude only sees what they can’t read. Anything neither can read waits for me and never reaches the finished tables. I labeled all 136 lines by hand and scored both:</p>
 <div style="overflow-x:auto"><table>
-<thead>
-<tr>
-<th>Parser</th>
-<th>Reasons right</th>
-<th>Couldn’t read</th>
-<th>Cost</th>
-</tr>
-</thead>
+<thead><tr><th>Parser</th><th>Reasons right</th><th>Couldn’t read</th><th>Cost</th></tr></thead>
 <tbody>
-<tr>
-<td>Rules</td>
-<td>134 of 136</td>
-<td>2</td>
-<td>Free</td>
-</tr>
-<tr>
-<td>Claude Haiku 5.5</td>
-<td>136 of 136</td>
-<td>0</td>
-<td>About 2 cents for all 136</td>
-</tr>
-</tbody>
-</table></div>
-<p>The two lines the rules missed were the ones with no template at all, like “not included in squad.” That’s the case for the split: the rules do the bulk for nothing, and the model closes the gap for about a hundredth of a cent a line.</p>
+<tr><td>Rules</td><td>134 of 136</td><td>2</td><td>Free</td></tr>
+<tr><td>Claude Haiku 5.5</td><td>136 of 136</td><td>0</td><td>About 2 cents for all 136</td></tr>
+</tbody></table></div>
 <h2>A forecast on the record</h2>
-<p>It’s easy to build a forecast that looks great on games that have already happened. The only honest test is to write it down first. So the pipeline saves a points forecast for every player before each gameweek deadline. It can be refreshed each morning as news comes in, but once the deadline passes the file is never written again, and the commit history of the <code>snapshots</code> branch shows exactly when each version was saved.</p>
-<p>The first version is simple on purpose. It splits a player’s points into how long he’ll play and what he does with the time: recent minutes, scaled by his chance of playing and his team’s fixtures that week, times a points rate that’s pulled toward his position’s average when he hasn’t played much. After each gameweek it’s scored against two baselines frozen at the same moment, his average over the last four gameweeks and FPL’s own expected points. If it can’t beat FPL’s number, I want to know that, and so will anyone reading the scoreboard.</p>
-<p>The first frozen forecast is for gameweek 19 of 2026-27.</p>
+<p>It’s easy to build a forecast that looks great on games that have already happened. So the pipeline saves a points forecast for every player before each deadline, and never touches the file again once the deadline passes. The commit history shows when each version was saved.</p>
+<p>The first version is simple on purpose: expected minutes times a points rate, pulled toward the position’s average for players with little playing time. It’s scored against two baselines frozen at the same moment, a player’s average over his last four gameweeks and FPL’s own expected points. The first score comes after gameweek 19, and every one goes on the <a href="status/">status page</a>, losing weeks included.</p>
+<h2>First finding: the season beats the last four</h2>
+<p>FPL managers talk a lot about form. I used the history to ask what tells you more about a regular’s next gameweek: his last four, or his whole season so far?</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Guess the next score from</th><th>Average miss</th></tr></thead>
+<tbody>
+<tr><td>His last four gameweeks</td><td>2.61 points</td></tr>
+<tr><td>His season average so far</td><td>2.36 points</td></tr>
+</tbody></table></div>
+<p>The season average was closer in all eleven seasons. It includes those last four games, so recent form isn’t worthless. But on its own, four games is too small a sample, and neither number is a good guess by itself. My forecast leans on the last six gameweeks, so a longer memory is the first thing to try in version two.</p>
+<p style="font-size:15px;color:#555">43,958 player gameweeks, 2016-17 to gameweek 18 of 2026-27. Players with at least ten earlier gameweeks that season, averaging 60 minutes or more over the last four, in gameweeks they played.</p>
 <h2>Failing safely</h2>
-<p>Most of what makes this reliable came from something going wrong once. A rule I wrote to ignore saved forecast files also hid two dbt model folders, and CI couldn’t find them. BigQuery refused a test DuckDB had happily run, because it compared a number to text. A model contract caught DuckDB quietly adding whole numbers into a 128-bit type. The daily player table had never built in BigQuery at all, because BigQuery read a CTE named news as the whole row instead of its news column. The 2025-26 history file listed two players twice in some early gameweeks, which doubled their points until exact repeats were dropped and a test was added to catch them. And the first incremental run showed billing had never been linked to the Google Cloud project, so BigQuery was still in its sandbox, which allows no merges and deletes every table after 60 days.</p>
-<p>What I took from those:</p>
+<p>Most of what makes this reliable came from something going wrong:</p>
 <ul>
-<li><strong>Never lose the snapshot.</strong> The commit step runs even when a later task fails. On the first BigQuery run the DAG failed, and the day’s data was still saved.</li>
-<li><strong>Two warehouses, one answer.</strong> The same dbt project builds in DuckDB and BigQuery, and the run fails if any table has a different row count in one than the other.</li>
-<li><strong>Make silence an alarm.</strong> The last task writes a status file that the public status page reads. A run that breaks, or never starts, writes nothing, so after 30 hours without one the page turns red.</li>
-<li><strong>Keep it cheap by design.</strong> BigQuery stays inside the free tier, loads are free batch jobs, every query is capped at 1 GB, and a $1 budget alert sits on top.</li>
-</ul>
-<h2>Trade-offs I made on purpose</h2>
-<ul>
-<li><strong>Partition by month, touch only what changes.</strong> In BigQuery the raw snapshots and the daily player table are partitioned by month, not by day, because a day is only about 700 rows. A daily run replaces the current month and merges only the current season, since past seasons never change. A full rebuild is one switch away when it’s needed.</li>
-<li><strong>A plain first forecast.</strong> No machine learning yet. A simple, explainable version sets the bar that later versions have to beat in public.</li>
-<li><strong>One reading a day.</strong> Prices change overnight, so a morning snapshot catches each day’s price. Ownership and news move during the day too, but one consistent daily reading answers the questions I care about and keeps the record simple.</li>
-<li><strong>Rules first, even with a model available.</strong> The model is better on the odd lines, but rules are free, fast and predictable for the 98% that follow a template.</li>
+<li><strong>A daily table had never built in BigQuery.</strong> It read a CTE named news as the whole row instead of the column. Comparing both warehouses is how I trust they match now.</li>
+<li><strong>Two players were counted twice.</strong> A past season’s file repeats ten rows, which doubled their points. Repeats are dropped now, and a test fails if they return.</li>
+<li><strong>A failed run could have cost a day.</strong> The snapshot is committed even when a later task fails, and that has already saved data.</li>
+<li><strong>Silence looked like success.</strong> The run writes a status file, and BigQuery adds its own result at the end. After 30 hours without a run, the <a href="status/">public page</a> turns red.</li>
 </ul>
 <h2>What’s next</h2>
-<p>The forecast gets its first score once gameweek 19 is played, and the scoreboard will live on the status page, losing weeks included. Every Monday the pipeline publishes an open dataset: one Parquet file with every player on every day since 30 December 2026, another with every player gameweek since 2016-17, and a data dictionary written from the dbt docs. Once a few weeks of prices and ownership have built up, the analysis starts, some of it here and some on Peripheral Football.</p>
-<h2>Analysis from this project</h2>
-<p style="color:#555555">The first piece, a running scoreboard for the forecast, follows once a few gameweeks have been scored. Until then the latest scores are on the <a href="status/">status page</a>.</p>
+<p>The forecast’s first scores, then a dashboard once there are a few weeks of prices to chart, then the question I started with: do price rises chase points or predict them?</p>
 </article>
 </div>
 </div>
